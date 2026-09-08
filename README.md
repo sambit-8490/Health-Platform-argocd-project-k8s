@@ -1,95 +1,138 @@
-# National Digital Health Record & Healthcare Analytics Platform
+# Health Platform
 
-Full-stack MVP: React + Tailwind frontend, Node/Express + MongoDB backend,
-JWT auth with role-based access control (patient / doctor / admin).
+A full-stack hospital management system with role-based dashboards for patients, doctors, ambulance drivers, and admins — including live ambulance tracking, appointment scheduling, medical records, and prescription management.
 
-## Structure
+## Tech Stack
+
+**Backend:** Node.js, Express, MongoDB (Mongoose), Socket.IO, JWT auth, Cloudinary (uploads), Nodemailer
+**Frontend:** React, Vite, Socket.IO client
+**Infra:** Docker, deployed on Vercel (frontend)
+
+## Features
+
+- **Auth** — email/password registration and login, Google Sign-In, email verification, password reset
+- **Role-based dashboards** — Admin, Doctor, Patient, Ambulance Driver
+- **Appointments & medical records** — booking, prescriptions, patient history
+- **Live ambulance tracking** — real-time location updates and dispatch notifications via Socket.IO
+- **Admin verification** — doctors and ambulance drivers require admin approval before login
+
+## Project Structure
 
 ```
-health-platform/
-├── backend/     Express API, MongoDB models, JWT + RBAC, analytics aggregations
-└── frontend/    React (Vite) + Tailwind v4, role-based dashboards
+backend/
+  config/        # Cloudinary, DB connection
+  controllers/    # Route handlers (admin, ambulance, auth, doctor, patient)
+  middleware/     # Auth guard, error handler, file upload
+  models/         # Mongoose schemas
+  routes/         # Express routers
+  utils/          # Token/ID generation, email sending, admin seeding
+  server.js       # App entry point
+  socket.js       # Socket.IO setup
+
+frontend/
+  src/
+    api/          # API client
+    components/   # Shared UI components
+    context/      # Auth & theme context providers
+    lib/          # Socket client
+    pages/        # Route-level pages/dashboards
+    utils/        # Geo & prescription helpers
 ```
 
-## What's implemented
+## Prerequisites
 
-- **Auth**: patient signup (issues a custom Patient ID, e.g. `PAT-7F3K9Q`,
-  instead of Aadhaar per project notes), doctor signup (locked out until an
-  admin verifies the registration number), JWT login for all roles,
-  forgot/reset password via emailed one-time links, and email verification
-  (sent at signup, resendable from the profile page).
-- **Profile**: every logged-in user gets a profile page (via the user icon
-  in the navbar) to view/edit their name & phone, upload a profile photo,
-  change their password, check/resend email verification, and — for
-  patients — maintain allergies, chronic conditions, and blood group.
-- **Patient**: view full visit history, download prescription/report
-  attachments, book/cancel appointments with verified doctors using a
-  searchable doctor picker (filter by name, registration number, or
-  specialization — handy once the doctor list gets long).
-- **Doctor**: look up a patient by Patient ID, view their treatment
-  history, add new visit records (diagnosis, symptoms, medicines), upload
-  attachments (prescriptions/reports) via Cloudinary, manage appointments.
-  A navbar notification bell shows a live count of pending appointment
-  requests; opening one shows the patient's full profile (allergies,
-  chronic conditions, contact/emergency info, prior visits) right next to
-  a prescription form that completes the appointment on save.
-- **Admin**: verify/reject pending doctor registrations, activate/deactivate
-  user accounts, analytics dashboard — most common diagnoses, disease
-  trends by age/gender/state, most prescribed medicines, doctor activity
-  leaderboard (via MongoDB aggregation pipelines).
+- Node.js 18+
+- MongoDB (local or Atlas)
+- Docker & Docker Compose (optional, for containerized setup)
 
-### Email delivery (forgot password / verification)
+## Environment Variables
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and optionally
-`SMTP_FROM` in `backend/.env` to send real emails. If left blank, the
-backend logs the reset/verification link to the server console instead —
-convenient for local development, but configure real SMTP before deploying.
+Create a `.env` file in `backend/` with:
 
-## Not implemented yet
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_jwt_secret
 
-AI-based disease detection, disease prediction/outbreak analysis, medicine
-recommendation, telemedicine/video calls, real-time push notifications
-(the doctor notification bell polls the API rather than using
-websockets), hospital/lab integrations. The schema is designed so these
-can be added without reworking existing models.
+# Google Sign-In (optional)
+GOOGLE_CLIENT_ID=
 
-## Getting started
+# Cloudinary (for avatar/file uploads)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 
-### Backend
+# Frontend URL (used in email links)
+CLIENT_URL=http://localhost:5173
+
+# SMTP (optional — if omitted, emails are logged to the console instead of sent)
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+
+# Admin seed credentials (used by utils/seedAdmin.js)
+ADMIN_NAME=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+```
+
+> **Note:** SMTP is optional. If `SMTP_HOST`, `SMTP_USER`, or `SMTP_PASS` are not set, `sendEmail.js` automatically falls back to logging verification/reset links to the console instead of sending real emails — useful for local development.
+
+Create a `.env` file in `frontend/` with:
+
+```env
+VITE_API_URL=http://localhost:5000
+VITE_GOOGLE_CLIENT_ID=
+```
+
+## Getting Started (Local)
 
 ```bash
+# Backend
 cd backend
-cp .env.example .env      # fill in MONGO_URI, JWT_SECRET, Cloudinary keys
 npm install
-npm run seed:admin        # creates the first admin account from .env
-npm run dev                # starts on http://localhost:5000
+npm run dev
+
+# Frontend (in a separate terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
-### Frontend
+Backend runs on `http://localhost:5000`, frontend on `http://localhost:5173` by default.
+
+### Seed the admin account
 
 ```bash
-cd frontend
-cp .env.example .env      # VITE_API_URL, defaults to http://localhost:5000/api
-npm install
-npm run dev                 # starts on http://localhost:5173
+node utils/seedAdmin.js
 ```
 
+## Getting Started (Docker)
 
+```bash
+docker compose up --build
+```
 
-## Notes on the RBAC design
+To seed the admin account inside the running backend container:
 
-- `User` holds login credentials + `role`. `Patient` and `Doctor` are
-  separate profile collections linked by `user` — keeps the auth model
-  simple while letting each role carry very different fields.
-- All patient/doctor/admin routes go through `protect` (verifies JWT) then
-  `authorize(...roles)` (checks `req.user.role`), so RBAC is enforced at
-  the route level, not scattered through controllers.
-- Doctors can't log in at all until `verificationStatus` is `"verified"`
-  — enforced server-side in the login controller, not just hidden in the UI.
+```bash
+docker exec -it <backend-container-name> node utils/seedAdmin.js
+```
 
-## Deployment 
+> Use `docker ps` to confirm the exact container name if it differs from `backend`.
 
-- Frontend → Vercel
-- Backend → Render 
-- Database → MongoDB Atlas
-- File storage → Cloudinary 
+## API Overview
+
+| Route prefix     | Purpose                                  |
+|-------------------|-------------------------------------------|
+| `/api/auth`       | Registration, login, Google auth, password reset, email verification |
+| `/api/patient`    | Patient profile, appointments, records    |
+| `/api/doctor`     | Doctor profile, availability, prescriptions |
+| `/api/ambulance`  | Ambulance requests, live location updates |
+| `/api/admin`      | User management, doctor/driver verification |
+
+## License
+
+_Add your license here._
