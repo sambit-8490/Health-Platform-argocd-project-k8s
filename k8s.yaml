@@ -15,7 +15,7 @@ data:
   ADMIN_EMAIL: "admin@gmail.com"
   ADMIN_PASSWORD: "admin123"
   JWT_EXPIRES_IN: "7d"
-  CLIENT_URL: "http://minikube-ip:30003"
+  CLIENT_URL: "http://192.168.49.2:30003"
 ---
 # Secret for Sensitive Backend Data
 apiVersion: v1
@@ -107,8 +107,9 @@ spec:
     spec:
       containers:
         - name: backend
-          image: health-backend:latest
-          imagePullPolicy: IfNotPresent
+          image: sambitmass/health:backend
+          # imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000
           envFrom:
@@ -152,13 +153,14 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: health-frontend:latest
-          imagePullPolicy: IfNotPresent
+          image: sambitmass/health:frontend
+          # imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 5173
           env:
             - name: VITE_API_URL
-              value: "http://minikube-ip:30001/api"
+              value: "http://192.168.49.2:30001/api"
 
 ---
 # Frontend Service
